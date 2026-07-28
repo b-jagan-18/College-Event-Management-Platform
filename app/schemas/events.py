@@ -1,15 +1,16 @@
-from datetime import date, time, datetime
-from pydantic import BaseModel
+from datetime import date, datetime, time
+
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class EventCreate(BaseModel):
-    title: str
-    description: str
-    venue: str
+    title: str = Field(..., min_length=3, max_length=100)
+    description: str = Field(..., min_length=10, max_length=1000)
+    venue: str = Field(..., min_length=2, max_length=100)
     date: date
     time: time
-    capacity: int
-    category: str
+    capacity: int = Field(..., gt=0)
+    category: str = Field(..., min_length=3, max_length=50)
 
 
 class EventResponse(BaseModel):
@@ -24,5 +25,4 @@ class EventResponse(BaseModel):
     organizer_id: int
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
