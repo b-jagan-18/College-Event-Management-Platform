@@ -1,9 +1,13 @@
+from math import ceil
+
 from fastapi import HTTPException, status
+from sqlalchemy import asc, desc
 from sqlalchemy.orm import Session
 
 from app.models.event import Event
 from app.models.user import User
 from app.schemas.events import EventCreate
+from app.schemas.query import EventQueryParams
 
 
 def create_event(
@@ -30,9 +34,50 @@ def create_event(
 
 
 def get_all_events(
-    db: Session
+    db: Session,
+    filters: EventQueryParams
 ):
-    return db.query(Event).all()
+    query = db.query(Event)
+
+    if filters.title:
+        query = query.filter(Event.title.ilike(f"%{filters.title}%"))
+
+    if filters.category:
+        query = query.filter(Event.category == filters.category)
+
+    if filters.venue:
+        query = query.filter(Event.venue.ilike(f"%{filters.venue}%"))
+
+    if filters.event_date:
+        query = query.filter(Event.date == filters.event_date)
+
+    total = query.count()
+
+    sort_column = getattr(Event, filters.sort_by)
+
+    if filters.order == "asc":
+        query = query.order_by(asc(sort_column))
+    else:
+        query = query.order_by(desc(sort_column))
+
+    events = (
+        query
+        .offset((filters.page - 1) * filters.size)
+        .limit(filters.size)
+        .all()
+    )
+
+    total_pages = ceil(total / filters.size) if total else 1
+
+    return {
+        "total": total,
+        "page": filters.page,
+        "size": filters.size,
+        "total_pages": total_pages,
+        "has_next": filters.page < total_pages,
+        "has_previous": filters.page > 1,
+        "events": events
+    }
 
 
 def get_event(

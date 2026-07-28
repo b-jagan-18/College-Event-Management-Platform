@@ -1,13 +1,15 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.database.database import get_db
 from app.auth.dependencies import get_current_user
-
+from app.database.database import get_db
 from app.models.user import User
-
-from app.schemas.events import EventCreate, EventResponse
-
+from app.schemas.events import (
+    EventCreate,
+    EventResponse,
+    PaginatedEventsResponse
+)
+from app.schemas.query import EventQueryParams
 from app.services import event_service
 
 router = APIRouter(
@@ -29,11 +31,15 @@ def create_event(
     )
 
 
-@router.get("/", response_model=list[EventResponse])
+@router.get("/", response_model=PaginatedEventsResponse)
 def get_all_events(
+    filters: EventQueryParams = Depends(),
     db: Session = Depends(get_db)
 ):
-    return event_service.get_all_events(db=db)
+    return event_service.get_all_events(
+        db=db,
+        filters=filters
+    )
 
 
 @router.get("/{event_id}", response_model=EventResponse)

@@ -26,3 +26,13 @@ class EventResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PaginatedEventsResponse(BaseModel):
+    total: int
+    page: int
+    size: int
+    total_pages: int
+    has_next: bool
+    has_previous: bool
+    events: list[EventResponse]
