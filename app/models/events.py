@@ -1,6 +1,7 @@
 from sqlalchemy import Column, Integer, String, Date, Time, ForeignKey
 from app.database.database import Base
-
+from sqlalchemy import Column, Integer, String, Date, Time, DateTime, ForeignKey
+from sqlalchemy.sql import func
 
 class Event(Base):
     __tablename__ = "events"
@@ -25,4 +26,8 @@ class Event(Base):
         Integer,
         ForeignKey("users.id"),
         nullable=False
+    )
+    created_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now()
     )
