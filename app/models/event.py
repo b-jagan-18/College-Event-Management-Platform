@@ -1,6 +1,7 @@
 from sqlalchemy import Column, Integer, String, Date, Time, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+
 from app.database.database import Base
 
 
@@ -8,6 +9,7 @@ class Event(Base):
     __tablename__ = "events"
 
     id = Column(Integer, primary_key=True, index=True)
+
     title = Column(String, nullable=False)
     description = Column(String, nullable=False)
     venue = Column(String, nullable=False)
@@ -30,4 +32,10 @@ class Event(Base):
     organizer = relationship(
         "User",
         back_populates="events"
+    )
+
+    registrations = relationship(
+        "Registration",
+        back_populates="event",
+        cascade="all, delete-orphan"
     )
