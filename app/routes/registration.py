@@ -8,7 +8,8 @@ from app.models.user import User
 
 from app.schemas.registration import (
     RegistrationResponse,
-    MyRegisteredEvent
+    MyRegisteredEvent,
+    ParticipantResponse
 )
 
 from app.services import registration_service
@@ -59,5 +60,21 @@ def get_my_registrations(
 ):
     return registration_service.get_my_registrations(
         db=db,
+        current_user=current_user
+    )
+
+
+@router.get(
+    "/event/{event_id}",
+    response_model=list[ParticipantResponse]
+)
+def get_event_participants(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return registration_service.get_event_participants(
+        db=db,
+        event_id=event_id,
         current_user=current_user
     )

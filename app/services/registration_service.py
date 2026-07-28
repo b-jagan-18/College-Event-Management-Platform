@@ -111,3 +111,34 @@ def get_my_registrations(
     )
 
     return events
+
+
+def get_event_participants(
+    db: Session,
+    event_id: int,
+    current_user: User
+):
+    # Check if event exists
+    event = db.query(Event).filter(Event.id == event_id).first()
+
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found"
+        )
+
+    # Only organizer can view participants
+    if event.organizer_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to view participants for this event."
+        )
+
+    participants = (
+        db.query(User)
+        .join(Registration)
+        .filter(Registration.event_id == event_id)
+        .all()
+    )
+
+    return participants
