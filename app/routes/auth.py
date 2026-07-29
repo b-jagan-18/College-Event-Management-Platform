@@ -11,7 +11,7 @@ from app.auth.hashing import hash_password, verify_password
 from app.auth.jwt_handler import create_access_token
 from app.auth.dependencies import get_current_user
 
-from app.services.email_service import EmailService
+from app.services.notification_service import NotificationService
 
 router = APIRouter(
     prefix="/auth",
@@ -50,7 +50,7 @@ def register(
     db.refresh(new_user)
 
     background_tasks.add_task(
-        EmailService.send_welcome_email,
+        NotificationService.send_welcome_email,
         recipient=new_user.email,
         name=new_user.name
     )
