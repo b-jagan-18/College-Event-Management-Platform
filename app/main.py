@@ -12,6 +12,8 @@ from app.routes.auth import router as auth_router
 from app.routes import events
 from app.routes import registration
 from app.routes import dashboard
+from app.routes import admin
+
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
@@ -28,7 +30,7 @@ app.include_router(auth_router)
 app.include_router(events.router)
 app.include_router(registration.router)
 app.include_router(dashboard.router)
-
+app.include_router(admin.router)
 
 @app.get("/")
 def home():

@@ -2,7 +2,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
+from app.auth.roles import require_roles
 from app.database.database import get_db
+from app.models.roles import UserRole
 from app.models.user import User
 from app.schemas.events import (
     EventCreate,
@@ -22,7 +24,12 @@ router = APIRouter(
 def create_event(
     event: EventCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_roles(
+            UserRole.ORGANIZER,
+            UserRole.ADMIN
+        )
+    )
 ):
     return event_service.create_event(
         db=db,
@@ -58,7 +65,12 @@ def update_event(
     event_id: int,
     updated_event: EventCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_roles(
+            UserRole.ORGANIZER,
+            UserRole.ADMIN
+        )
+    )
 ):
     return event_service.update_event(
         db=db,
@@ -72,7 +84,12 @@ def update_event(
 def delete_event(
     event_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_roles(
+            UserRole.ORGANIZER,
+            UserRole.ADMIN
+        )
+    )
 ):
     return event_service.delete_event(
         db=db,
