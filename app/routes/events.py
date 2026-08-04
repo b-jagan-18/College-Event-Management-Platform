@@ -1,13 +1,18 @@
-from fastapi import APIRouter, Depends
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    UploadFile
+)
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import get_current_user
 from app.auth.roles import require_roles
 from app.database.database import get_db
 from app.models.roles import UserRole
 from app.models.user import User
 from app.schemas.events import (
     EventCreate,
+    EventUpdate,
     EventResponse,
     PaginatedEventsResponse
 )
@@ -19,6 +24,10 @@ router = APIRouter(
     tags=["Events"]
 )
 
+
+# ======================================================
+# Create Event
+# ======================================================
 
 @router.post("/", response_model=EventResponse)
 def create_event(
@@ -38,7 +47,41 @@ def create_event(
     )
 
 
-@router.get("/", response_model=PaginatedEventsResponse)
+# ======================================================
+# Upload Poster
+# ======================================================
+
+@router.post(
+    "/{event_id}/poster",
+    response_model=EventResponse
+)
+async def upload_event_poster(
+    event_id: int,
+    poster: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(
+            UserRole.ORGANIZER,
+            UserRole.ADMIN
+        )
+    )
+):
+    return await event_service.upload_event_poster(
+        db=db,
+        event_id=event_id,
+        poster=poster,
+        current_user=current_user
+    )
+
+
+# ======================================================
+# Get All Events
+# ======================================================
+
+@router.get(
+    "/",
+    response_model=PaginatedEventsResponse
+)
 def get_all_events(
     filters: EventQueryParams = Depends(),
     db: Session = Depends(get_db)
@@ -49,7 +92,14 @@ def get_all_events(
     )
 
 
-@router.get("/{event_id}", response_model=EventResponse)
+# ======================================================
+# Get Event
+# ======================================================
+
+@router.get(
+    "/{event_id}",
+    response_model=EventResponse
+)
 def get_event(
     event_id: int,
     db: Session = Depends(get_db)
@@ -60,10 +110,17 @@ def get_event(
     )
 
 
-@router.put("/{event_id}", response_model=EventResponse)
+# ======================================================
+# Update Event
+# ======================================================
+
+@router.patch(
+    "/{event_id}",
+    response_model=EventResponse
+)
 def update_event(
     event_id: int,
-    updated_event: EventCreate,
+    updated_event: EventUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(
         require_roles(
@@ -79,6 +136,10 @@ def update_event(
         current_user=current_user
     )
 
+
+# ======================================================
+# Delete Event
+# ======================================================
 
 @router.delete("/{event_id}")
 def delete_event(

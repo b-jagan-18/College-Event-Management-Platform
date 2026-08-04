@@ -1,4 +1,13 @@
-from sqlalchemy import Column, Integer, String, Date, Time, DateTime, ForeignKey
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Time,
+)
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -13,10 +22,29 @@ class Event(Base):
     title = Column(String, nullable=False)
     description = Column(String, nullable=False)
     venue = Column(String, nullable=False)
+
     date = Column(Date, nullable=False)
     time = Column(Time, nullable=False)
+
     capacity = Column(Integer, nullable=False)
     category = Column(String, nullable=False)
+
+    # =============================
+    # New Fields
+    # =============================
+
+    poster_url = Column(String, nullable=True)
+
+    registration_deadline = Column(
+        Date,
+        nullable=True
+    )
+
+    is_active = Column(
+        Boolean,
+        default=True,
+        nullable=False
+    )
 
     organizer_id = Column(
         Integer,
@@ -27,6 +55,12 @@ class Event(Base):
     created_at = Column(
         DateTime(timezone=True),
         server_default=func.now()
+    )
+
+    updated_at = Column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now()
     )
 
     organizer = relationship(
