@@ -1,4 +1,5 @@
 from datetime import datetime, date, time
+
 from pydantic import BaseModel, ConfigDict
 
 
@@ -6,7 +7,13 @@ class RegistrationResponse(BaseModel):
     id: int
     user_id: int
     event_id: int
+
+    ticket_id: str | None
+    qr_code_path: str | None
+
     status: str
+    checked_in: bool
+
     registered_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

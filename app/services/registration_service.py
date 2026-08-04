@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -5,22 +7,58 @@ from app.models.event import Event
 from app.models.registration import Registration
 from app.models.user import User
 
+from app.services.ticket_service import TicketService
+from app.services.qr_service import QRService
+
 
 def register_for_event(
     db: Session,
     event_id: int,
     current_user: User
 ):
-    # Check if event exists
-    event = db.query(Event).filter(Event.id == event_id).first()
+    # ----------------------------------
+    # Event Exists
+    # ----------------------------------
+
+    event = (
+        db.query(Event)
+        .filter(Event.id == event_id)
+        .first()
+    )
 
     if event is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Event not found"
+            detail="Event not found."
         )
 
-    # Check if user already registered
+    # ----------------------------------
+    # Event Active
+    # ----------------------------------
+
+    if not event.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This event is not accepting registrations."
+        )
+
+    # ----------------------------------
+    # Registration Deadline
+    # ----------------------------------
+
+    if (
+        event.registration_deadline
+        and date.today() > event.registration_deadline
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Registration deadline has passed."
+        )
+
+    # ----------------------------------
+    # Duplicate Registration
+    # ----------------------------------
+
     existing_registration = (
         db.query(Registration)
         .filter(
@@ -36,10 +74,15 @@ def register_for_event(
             detail="You are already registered for this event."
         )
 
-    # Check event capacity
+    # ----------------------------------
+    # Capacity Check
+    # ----------------------------------
+
     registered_count = (
         db.query(Registration)
-        .filter(Registration.event_id == event_id)
+        .filter(
+            Registration.event_id == event_id
+        )
         .count()
     )
 
@@ -49,13 +92,29 @@ def register_for_event(
             detail="Event is full."
         )
 
+    # ----------------------------------
+    # Ticket Generation
+    # ----------------------------------
+
+    ticket_id = TicketService.generate_ticket_id()
+
+    qr_path = QRService.generate_qr(ticket_id)
+
+    # ----------------------------------
+    # Create Registration
+    # ----------------------------------
+
     registration = Registration(
         user_id=current_user.id,
-        event_id=event_id
+        event_id=event_id,
+        ticket_id=ticket_id,
+        qr_code_path=qr_path,
     )
 
     db.add(registration)
+
     db.commit()
+
     db.refresh(registration)
 
     return registration
@@ -66,16 +125,7 @@ def cancel_registration(
     event_id: int,
     current_user: User
 ):
-    # Check if event exists
-    event = db.query(Event).filter(Event.id == event_id).first()
 
-    if event is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Event not found"
-        )
-
-    # Check if user is registered
     registration = (
         db.query(Registration)
         .filter(
@@ -92,6 +142,7 @@ def cancel_registration(
         )
 
     db.delete(registration)
+
     db.commit()
 
     return {
@@ -103,14 +154,15 @@ def get_my_registrations(
     db: Session,
     current_user: User
 ):
-    events = (
+
+    return (
         db.query(Event)
         .join(Registration)
-        .filter(Registration.user_id == current_user.id)
+        .filter(
+            Registration.user_id == current_user.id
+        )
         .all()
     )
-
-    return events
 
 
 def get_event_participants(
@@ -118,27 +170,30 @@ def get_event_participants(
     event_id: int,
     current_user: User
 ):
-    # Check if event exists
-    event = db.query(Event).filter(Event.id == event_id).first()
+
+    event = (
+        db.query(Event)
+        .filter(Event.id == event_id)
+        .first()
+    )
 
     if event is None:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Event not found"
+            status_code=404,
+            detail="Event not found."
         )
 
-    # Only organizer can view participants
     if event.organizer_id != current_user.id:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not authorized to view participants for this event."
+            status_code=403,
+            detail="Not authorized."
         )
 
-    participants = (
+    return (
         db.query(User)
         .join(Registration)
-        .filter(Registration.event_id == event_id)
+        .filter(
+            Registration.event_id == event_id
+        )
         .all()
     )
-
-    return participants
