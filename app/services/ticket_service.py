@@ -1,18 +1,74 @@
-import uuid
+import os
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.models.registration import Registration
+from app.models.roles import UserRole
+from app.models.user import User
 
 
 class TicketService:
-    """
-    Handles ticket generation.
-    """
-
-    PREFIX = "IITH"
 
     @staticmethod
     def generate_ticket_id() -> str:
-        """
-        Generates a unique ticket ID.
-        Example:
-        IITH-8A3F9B1C
-        """
-        return f"{TicketService.PREFIX}-{uuid.uuid4().hex[:8].upper()}"
+        import secrets
+
+        return "IITH-" + secrets.token_hex(4).upper()
+
+    @staticmethod
+    def get_ticket(
+        db: Session,
+        ticket_id: str,
+        current_user: User
+    ):
+        registration = (
+            db.query(Registration)
+            .filter(
+                Registration.ticket_id == ticket_id
+            )
+            .first()
+        )
+
+        if registration is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Ticket not found."
+            )
+
+        if (
+            current_user.role != UserRole.ADMIN
+            and registration.user_id != current_user.id
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Not authorized."
+            )
+
+        return registration
+
+    @staticmethod
+    def download_ticket(
+        db: Session,
+        ticket_id: str,
+        current_user: User
+    ):
+        registration = TicketService.get_ticket(
+            db,
+            ticket_id,
+            current_user
+        )
+
+        if (
+            registration.pdf_ticket_path is None
+            or
+            not os.path.exists(
+                registration.pdf_ticket_path
+            )
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="PDF ticket not found."
+            )
+
+        return registration.pdf_ticket_path

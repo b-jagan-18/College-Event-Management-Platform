@@ -53,6 +53,11 @@ class Registration(Base):
         nullable=True
     )
 
+    pdf_ticket_path = Column(
+    String,
+    nullable=True
+    )
+
     # ==========================
     # Registration Status
     # ==========================

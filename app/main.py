@@ -20,6 +20,9 @@ from app.routes import admin
 from app.routes import dashboard
 from app.routes import events
 from app.routes import registration
+from app.routes import tickets
+from app.routes import checkin
+from app.routes import export
 
 
 # ==================================================
@@ -95,7 +98,9 @@ app.include_router(events.router)
 app.include_router(registration.router)
 app.include_router(dashboard.router)
 app.include_router(admin.router)
-
+app.include_router(tickets.router)
+app.include_router(checkin.router)
+app.include_router(export.router)
 
 # ==================================================
 # Home

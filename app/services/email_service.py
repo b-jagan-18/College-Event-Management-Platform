@@ -1,5 +1,7 @@
+import os
 import smtplib
 
+from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -14,9 +16,10 @@ class EmailService:
         recipient: str,
         subject: str,
         html_content: str,
+        attachments: list[str] | None = None,
     ) -> bool:
 
-        message = MIMEMultipart("alternative")
+        message = MIMEMultipart("mixed")
 
         message["Subject"] = subject
         message["From"] = settings.EMAIL_ADDRESS
@@ -25,6 +28,32 @@ class EmailService:
         message.attach(
             MIMEText(html_content, "html")
         )
+
+        # ==========================================
+        # Attach Files
+        # ==========================================
+
+        if attachments:
+
+            for file_path in attachments:
+
+                if not os.path.exists(file_path):
+                    continue
+
+                with open(file_path, "rb") as file:
+
+                    attachment = MIMEApplication(
+                        file.read(),
+                        Name=os.path.basename(file_path)
+                    )
+
+                attachment[
+                    "Content-Disposition"
+                ] = (
+                    f'attachment; filename="{os.path.basename(file_path)}"'
+                )
+
+                message.attach(attachment)
 
         try:
 

@@ -9,16 +9,22 @@ from app.models.user import User
 
 from app.services.ticket_service import TicketService
 from app.services.qr_service import QRService
+from app.services.pdf_service import PDFService
+from app.services.notification_service import NotificationService
 
+
+# ==========================================================
+# Register for Event
+# ==========================================================
 
 def register_for_event(
     db: Session,
     event_id: int,
     current_user: User
 ):
-    # ----------------------------------
-    # Event Exists
-    # ----------------------------------
+    # ------------------------------------------------------
+    # Check Event Exists
+    # ------------------------------------------------------
 
     event = (
         db.query(Event)
@@ -32,9 +38,9 @@ def register_for_event(
             detail="Event not found."
         )
 
-    # ----------------------------------
+    # ------------------------------------------------------
     # Event Active
-    # ----------------------------------
+    # ------------------------------------------------------
 
     if not event.is_active:
         raise HTTPException(
@@ -42,9 +48,9 @@ def register_for_event(
             detail="This event is not accepting registrations."
         )
 
-    # ----------------------------------
+    # ------------------------------------------------------
     # Registration Deadline
-    # ----------------------------------
+    # ------------------------------------------------------
 
     if (
         event.registration_deadline
@@ -55,9 +61,9 @@ def register_for_event(
             detail="Registration deadline has passed."
         )
 
-    # ----------------------------------
+    # ------------------------------------------------------
     # Duplicate Registration
-    # ----------------------------------
+    # ------------------------------------------------------
 
     existing_registration = (
         db.query(Registration)
@@ -74,9 +80,9 @@ def register_for_event(
             detail="You are already registered for this event."
         )
 
-    # ----------------------------------
+    # ------------------------------------------------------
     # Capacity Check
-    # ----------------------------------
+    # ------------------------------------------------------
 
     registered_count = (
         db.query(Registration)
@@ -92,17 +98,17 @@ def register_for_event(
             detail="Event is full."
         )
 
-    # ----------------------------------
-    # Ticket Generation
-    # ----------------------------------
+    # ------------------------------------------------------
+    # Generate Ticket
+    # ------------------------------------------------------
 
     ticket_id = TicketService.generate_ticket_id()
 
     qr_path = QRService.generate_qr(ticket_id)
 
-    # ----------------------------------
+    # ------------------------------------------------------
     # Create Registration
-    # ----------------------------------
+    # ------------------------------------------------------
 
     registration = Registration(
         user_id=current_user.id,
@@ -113,6 +119,32 @@ def register_for_event(
 
     db.add(registration)
 
+    # Flush to generate registration ID
+    db.flush()
+
+    # ------------------------------------------------------
+    # Generate PDF Ticket
+    # ------------------------------------------------------
+
+    pdf_path = PDFService.generate_ticket(
+        registration=registration,
+        event=event,
+        user=current_user
+    )
+
+    registration.pdf_ticket_path = pdf_path
+    
+    NotificationService.send_ticket_email(
+    recipient=current_user.email,
+    name=current_user.name,
+    event_name=event.title,
+    pdf_path=pdf_path
+    )
+
+    # ------------------------------------------------------
+    # Save
+    # ------------------------------------------------------
+
     db.commit()
 
     db.refresh(registration)
@@ -120,12 +152,15 @@ def register_for_event(
     return registration
 
 
+# ==========================================================
+# Cancel Registration
+# ==========================================================
+
 def cancel_registration(
     db: Session,
     event_id: int,
     current_user: User
 ):
-
     registration = (
         db.query(Registration)
         .filter(
@@ -150,12 +185,15 @@ def cancel_registration(
     }
 
 
+# ==========================================================
+# My Registrations
+# ==========================================================
+
 def get_my_registrations(
     db: Session,
     current_user: User
 ):
-
-    return (
+    events = (
         db.query(Event)
         .join(Registration)
         .filter(
@@ -164,13 +202,18 @@ def get_my_registrations(
         .all()
     )
 
+    return events
+
+
+# ==========================================================
+# Event Participants
+# ==========================================================
 
 def get_event_participants(
     db: Session,
     event_id: int,
     current_user: User
 ):
-
     event = (
         db.query(Event)
         .filter(Event.id == event_id)
@@ -179,17 +222,17 @@ def get_event_participants(
 
     if event is None:
         raise HTTPException(
-            status_code=404,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found."
         )
 
     if event.organizer_id != current_user.id:
         raise HTTPException(
-            status_code=403,
-            detail="Not authorized."
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not authorized to view participants for this event."
         )
 
-    return (
+    participants = (
         db.query(User)
         .join(Registration)
         .filter(
@@ -197,3 +240,5 @@ def get_event_participants(
         )
         .all()
     )
+
+    return participants
