@@ -1,4 +1,16 @@
 venv/
+
 __pycache__/
-*.pyc
+
 .env
+.env.docker
+
+uploads/
+
+.pytest_cache/
+
+.coverage
+
+.idea/
+
+.vscode/
