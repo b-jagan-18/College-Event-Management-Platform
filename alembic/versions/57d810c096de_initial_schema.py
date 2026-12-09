@@ -82,3 +82,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_users_email'), table_name='users')
     op.drop_table('users')
     # ### end Alembic commands ###
+
+    # PostgreSQL keeps enum types after their table is dropped; remove it so
+    # a later upgrade can create it again.
+    sa.Enum(name='userrole').drop(op.get_bind(), checkfirst=True)
