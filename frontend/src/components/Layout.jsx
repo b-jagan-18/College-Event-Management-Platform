@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Shield,
   Ticket,
   UserCog,
   Users,

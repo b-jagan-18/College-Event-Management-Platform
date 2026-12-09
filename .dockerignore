@@ -1,17 +1,30 @@
 venv/
+.venv/
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
 
 .git/
+.github/
 .gitignore
 
-uploads/
-
+# Secrets are passed in with env_file, never baked into the image
 .env
+.env.docker
+
+# Generated / local data
+uploads/
+Uploads/
+*.db
+alembic/versions_backup/
+
+# Not needed by the backend image
+frontend/
+tests/
+docs/
+.pytest_cache/
+.coverage
 
 .idea/
 .vscode/
-
-*.db

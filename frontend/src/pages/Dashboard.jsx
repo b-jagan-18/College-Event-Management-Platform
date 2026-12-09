@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
-  CheckCircle2,
   Clock,
   ShieldCheck,
   Ticket,
