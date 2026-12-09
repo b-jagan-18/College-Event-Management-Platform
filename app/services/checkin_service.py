@@ -1,10 +1,15 @@
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.models.event import Event
 from app.models.registration import Registration
 from app.models.roles import UserRole
 from app.models.user import User
 
+
+# ======================================================
+# Check-In
+# ======================================================
 
 def check_in(
     db: Session,
@@ -25,7 +30,7 @@ def check_in(
             detail="Invalid ticket."
         )
 
-    # Only the organizer of the event or an admin can check in
+    # Organizer or Admin only
     if (
         current_user.role != UserRole.ADMIN
         and registration.event.organizer_id != current_user.id
@@ -49,18 +54,27 @@ def check_in(
     return registration
 
 
+# ======================================================
+# Check-In History
+# ======================================================
+
 def get_checkin_history(
     db: Session,
     current_user: User
 ):
     query = (
         db.query(Registration)
-        .filter(Registration.checked_in == True)
+        .join(Event)
+        .filter(
+            Registration.checked_in == True
+        )
     )
 
     if current_user.role != UserRole.ADMIN:
-        query = query.join(Registration.event).filter(
-            Registration.event.has(organizer_id=current_user.id)
+        query = query.filter(
+            Event.organizer_id == current_user.id
         )
 
-    return query.all()
+    return query.order_by(
+        Registration.updated_at.desc()
+    ).all()

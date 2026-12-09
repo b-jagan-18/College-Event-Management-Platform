@@ -1,16 +1,24 @@
+# Python
 venv/
-
+.venv/
 __pycache__/
+*.pyc
 
+# Secrets (copy .env.example to .env / .env.docker)
 .env
 .env.docker
 
+# Local data and generated files
+*.db
 uploads/
+Uploads/
+alembic/versions_backup/
 
+# Testing
 .pytest_cache/
-
 .coverage
+htmlcov/
 
+# Editors
 .idea/
-
 .vscode/

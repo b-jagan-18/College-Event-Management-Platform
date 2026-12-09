@@ -6,7 +6,7 @@ import qrcode
 
 class QRService:
     """
-    Service for generating QR codes.
+    Service responsible for generating QR codes.
     """
 
     QR_FOLDER = "uploads/qrcodes"
@@ -14,10 +14,19 @@ class QRService:
     @staticmethod
     def generate_qr(data: str) -> str:
         """
-        Generate a QR code from the provided data.
+        Generate a QR code.
+
+        Args:
+            data: Ticket ID or encoded string.
+
+        Returns:
+            Path to generated QR image.
         """
 
-        os.makedirs(QRService.QR_FOLDER, exist_ok=True)
+        os.makedirs(
+            QRService.QR_FOLDER,
+            exist_ok=True
+        )
 
         filename = f"{uuid.uuid4()}.png"
 

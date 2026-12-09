@@ -17,6 +17,10 @@ router = APIRouter(
 )
 
 
+# ======================================================
+# Check-In Participant
+# ======================================================
+
 @router.post(
     "/{ticket_id}",
     response_model=CheckInResponse
@@ -40,10 +44,16 @@ def checkin(
     return {
         "message": "Check-in successful.",
         "participant": registration.user.name,
+        "event": registration.event.title,
         "ticket_id": registration.ticket_id,
-        "checked_in": registration.checked_in
+        "checked_in": registration.checked_in,
+        "checked_in_at": registration.updated_at
     }
 
+
+# ======================================================
+# Check-In History
+# ======================================================
 
 @router.get("/history")
 def history(
