@@ -1,16 +1,18 @@
 from datetime import date
 
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.event import Event
 from app.models.registration import Registration
+from app.models.roles import UserRole
 from app.models.user import User
 
 from app.services.ticket_service import TicketService
 from app.services.qr_service import QRService
 from app.services.pdf_service import PDFService
 from app.services.notification_service import NotificationService
+from app.services.storage_service import StorageService
 
 
 # ==========================================================
@@ -20,7 +22,8 @@ from app.services.notification_service import NotificationService
 def register_for_event(
     db: Session,
     event_id: int,
-    current_user: User
+    current_user: User,
+    background_tasks: BackgroundTasks | None = None
 ):
     # ------------------------------------------------------
     # Check Event Exists
@@ -46,6 +49,26 @@ def register_for_event(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="This event is not accepting registrations."
+        )
+
+    # ------------------------------------------------------
+    # Event Not Over
+    # ------------------------------------------------------
+
+    if event.date < date.today():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This event has already taken place."
+        )
+
+    # ------------------------------------------------------
+    # Organizer Cannot Register
+    # ------------------------------------------------------
+
+    if event.organizer_id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Organizers cannot register for their own events."
         )
 
     # ------------------------------------------------------
@@ -99,12 +122,18 @@ def register_for_event(
         )
 
     # ------------------------------------------------------
-    # Generate Ticket
+    # Generate Ticket ID
     # ------------------------------------------------------
 
     ticket_id = TicketService.generate_ticket_id()
 
-    qr_path = QRService.generate_qr(ticket_id)
+    # ------------------------------------------------------
+    # Generate QR
+    # ------------------------------------------------------
+
+    qr_path = QRService.generate_qr(
+        ticket_id
+    )
 
     # ------------------------------------------------------
     # Create Registration
@@ -119,7 +148,6 @@ def register_for_event(
 
     db.add(registration)
 
-    # Flush to generate registration ID
     db.flush()
 
     # ------------------------------------------------------
@@ -133,13 +161,6 @@ def register_for_event(
     )
 
     registration.pdf_ticket_path = pdf_path
-    
-    NotificationService.send_ticket_email(
-    recipient=current_user.email,
-    name=current_user.name,
-    event_name=event.title,
-    pdf_path=pdf_path
-    )
 
     # ------------------------------------------------------
     # Save
@@ -148,6 +169,25 @@ def register_for_event(
     db.commit()
 
     db.refresh(registration)
+
+    # ------------------------------------------------------
+    # Send Ticket Email (after the response, never blocks it)
+    # ------------------------------------------------------
+
+    email_kwargs = dict(
+        recipient=current_user.email,
+        name=current_user.name,
+        event_name=event.title,
+        pdf_path=pdf_path
+    )
+
+    if background_tasks is not None:
+        background_tasks.add_task(
+            NotificationService.send_ticket_email,
+            **email_kwargs
+        )
+    else:
+        NotificationService.send_ticket_email(**email_kwargs)
 
     return registration
 
@@ -176,6 +216,30 @@ def cancel_registration(
             detail="You are not registered for this event."
         )
 
+    # ------------------------------------------------------
+    # Delete QR Code
+    # ------------------------------------------------------
+
+    if registration.qr_code_path:
+
+        StorageService.delete_file(
+            registration.qr_code_path
+        )
+
+    # ------------------------------------------------------
+    # Delete PDF Ticket
+    # ------------------------------------------------------
+
+    if registration.pdf_ticket_path:
+
+        StorageService.delete_file(
+            registration.pdf_ticket_path
+        )
+
+    # ------------------------------------------------------
+    # Delete Registration
+    # ------------------------------------------------------
+
     db.delete(registration)
 
     db.commit()
@@ -193,16 +257,52 @@ def get_my_registrations(
     db: Session,
     current_user: User
 ):
-    events = (
-        db.query(Event)
-        .join(Registration)
+    registrations = (
+        db.query(Registration)
+        .join(Event)
         .filter(
             Registration.user_id == current_user.id
+        )
+        .order_by(
+            Registration.registered_at.desc()
         )
         .all()
     )
 
-    return events
+    response = []
+
+    for registration in registrations:
+
+        event = registration.event
+
+        response.append(
+            {
+                "registration_id": registration.id,
+
+                "event_id": event.id,
+
+                "title": event.title,
+                "description": event.description,
+                "venue": event.venue,
+
+                "date": event.date,
+                "time": event.time,
+
+                "capacity": event.capacity,
+                "category": event.category,
+
+                "ticket_id": registration.ticket_id,
+                "qr_code_path": registration.qr_code_path,
+                "pdf_ticket_path": registration.pdf_ticket_path,
+
+                "status": registration.status,
+                "checked_in": registration.checked_in,
+
+                "registered_at": registration.registered_at,
+            }
+        )
+
+    return response
 
 
 # ==========================================================
@@ -226,7 +326,14 @@ def get_event_participants(
             detail="Event not found."
         )
 
-    if event.organizer_id != current_user.id:
+    # ------------------------------------------------------
+    # Organizer OR Admin
+    # ------------------------------------------------------
+
+    if (
+        current_user.role != UserRole.ADMIN
+        and event.organizer_id != current_user.id
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorized to view participants for this event."

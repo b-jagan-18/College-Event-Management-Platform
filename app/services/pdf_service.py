@@ -29,12 +29,6 @@ class PDFService:
         event,
         user
     ) -> str:
-        """
-        Generate a professional PDF ticket.
-
-        Returns:
-            Path of the generated PDF.
-        """
 
         os.makedirs(
             PDFService.PDF_FOLDER,
@@ -93,6 +87,32 @@ class PDFService:
         )
 
         # =====================================================
+        # Event Poster (Optional)
+        # =====================================================
+
+        if (
+            event.poster_url
+            and os.path.exists(event.poster_url)
+        ):
+
+            poster = Image(
+                event.poster_url,
+                width=4 * inch,
+                height=2.5 * inch
+            )
+
+            poster.hAlign = "CENTER"
+
+            elements.append(poster)
+
+            elements.append(
+                Spacer(
+                    1,
+                    0.25 * inch
+                )
+            )
+
+        # =====================================================
         # Event Details
         # =====================================================
 
@@ -108,7 +128,6 @@ class PDFService:
             TableStyle([
                 ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
                 ("BACKGROUND", (0, 0), (0, -1), colors.lightblue),
-                ("FONTNAME", (0, 0), (-1, -1), "Helvetica"),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
             ])
         )
@@ -156,7 +175,9 @@ class PDFService:
 
         if (
             registration.qr_code_path
-            and os.path.exists(registration.qr_code_path)
+            and os.path.exists(
+                registration.qr_code_path
+            )
         ):
 
             elements.append(
@@ -198,7 +219,9 @@ class PDFService:
             ["Ticket ID", registration.ticket_id],
             [
                 "Generated On",
-                datetime.now().strftime("%d %b %Y %I:%M %p")
+                datetime.now().strftime(
+                    "%d %b %Y %I:%M %p"
+                )
             ]
         ])
 
@@ -228,9 +251,13 @@ class PDFService:
             <para align='center'>
             <b>Thank you for registering!</b><br/><br/>
 
-            Please present this ticket during event check-in.<br/>
+            Please present this ticket during check-in.<br/>
 
-            This ticket is valid for one participant only.<br/><br/>
+            This ticket is valid for one participant only.<br/>
+
+            This ticket is non-transferable.<br/>
+
+            Entry is subject to institute rules.<br/><br/>
 
             <font size='9' color='grey'>
             IIT Hyderabad • College Event Management Platform
@@ -242,10 +269,6 @@ class PDFService:
         )
 
         elements.append(footer)
-
-        # =====================================================
-        # Build PDF
-        # =====================================================
 
         doc.build(elements)
 

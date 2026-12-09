@@ -1,75 +1,115 @@
 from datetime import date
 
 from fastapi import HTTPException, status
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.event import Event
 from app.models.registration import Registration
+from app.models.roles import UserRole
 from app.models.user import User
 
+
+# =====================================================
+# Dashboard Overview
+# =====================================================
 
 def get_dashboard_overview(
     db: Session,
     current_user: User
 ):
-    # Total events created by organizer
-    total_events = (
-        db.query(Event)
-        .filter(Event.organizer_id == current_user.id)
-        .count()
-    )
 
-    # Upcoming events
-    upcoming_events = (
-        db.query(Event)
-        .filter(
-            Event.organizer_id == current_user.id,
-            Event.date >= date.today()
+    # -------------------------------
+    # ADMIN DASHBOARD
+    # -------------------------------
+
+    if current_user.role == UserRole.ADMIN:
+
+        total_events = db.query(Event).count()
+
+        upcoming_events = (
+            db.query(Event)
+            .filter(Event.date >= date.today())
+            .count()
         )
-        .count()
-    )
 
-    # Completed events
-    completed_events = (
-        db.query(Event)
-        .filter(
-            Event.organizer_id == current_user.id,
-            Event.date < date.today()
+        completed_events = (
+            db.query(Event)
+            .filter(Event.date < date.today())
+            .count()
         )
-        .count()
-    )
 
-    # Total registrations across all organizer events
-    total_registrations = (
-        db.query(Registration)
-        .join(Event)
-        .filter(Event.organizer_id == current_user.id)
-        .count()
-    )
+        total_registrations = (
+            db.query(Registration)
+            .count()
+        )
 
-    # Calculate average fill rate
-    events = (
-        db.query(Event)
-        .filter(Event.organizer_id == current_user.id)
-        .all()
-    )
+        events = db.query(Event).all()
+
+    # -------------------------------
+    # ORGANIZER DASHBOARD
+    # -------------------------------
+
+    else:
+
+        total_events = (
+            db.query(Event)
+            .filter(Event.organizer_id == current_user.id)
+            .count()
+        )
+
+        upcoming_events = (
+            db.query(Event)
+            .filter(
+                Event.organizer_id == current_user.id,
+                Event.date >= date.today()
+            )
+            .count()
+        )
+
+        completed_events = (
+            db.query(Event)
+            .filter(
+                Event.organizer_id == current_user.id,
+                Event.date < date.today()
+            )
+            .count()
+        )
+
+        total_registrations = (
+            db.query(Registration)
+            .join(Event)
+            .filter(
+                Event.organizer_id == current_user.id
+            )
+            .count()
+        )
+
+        events = (
+            db.query(Event)
+            .filter(Event.organizer_id == current_user.id)
+            .all()
+        )
 
     total_fill_rate = 0
 
     for event in events:
-        participants = (
+
+        registrations = (
             db.query(Registration)
-            .filter(Registration.event_id == event.id)
+            .filter(
+                Registration.event_id == event.id
+            )
             .count()
         )
 
         if event.capacity > 0:
-            total_fill_rate += (participants / event.capacity) * 100
+            total_fill_rate += (
+                registrations / event.capacity
+            ) * 100
 
     average_fill_rate = (
-        round(total_fill_rate / total_events, 2)
-        if total_events > 0
+        round(total_fill_rate / len(events), 2)
+        if events
         else 0
     )
 
@@ -82,28 +122,53 @@ def get_dashboard_overview(
     }
 
 
+# =====================================================
+# My Events
+# =====================================================
+
 def get_my_events(
     db: Session,
     current_user: User
 ):
-    events = (
-        db.query(Event)
-        .filter(Event.organizer_id == current_user.id)
-        .all()
-    )
+
+    if current_user.role == UserRole.ADMIN:
+        events = db.query(Event).all()
+    else:
+        events = (
+            db.query(Event)
+            .filter(
+                Event.organizer_id == current_user.id
+            )
+            .all()
+        )
 
     response = []
 
     for event in events:
+
         participants = (
             db.query(Registration)
-            .filter(Registration.event_id == event.id)
+            .filter(
+                Registration.event_id == event.id
+            )
+            .count()
+        )
+
+        checked_in = (
+            db.query(Registration)
+            .filter(
+                Registration.event_id == event.id,
+                Registration.checked_in == True
+            )
             .count()
         )
 
         occupancy = (
-            round((participants / event.capacity) * 100, 2)
-            if event.capacity > 0
+            round(
+                participants / event.capacity * 100,
+                2
+            )
+            if event.capacity
             else 0
         )
 
@@ -112,6 +177,7 @@ def get_my_events(
                 "id": event.id,
                 "title": event.title,
                 "participants": participants,
+                "checked_in": checked_in,
                 "capacity": event.capacity,
                 "occupancy": occupancy
             }
@@ -120,11 +186,16 @@ def get_my_events(
     return response
 
 
+# =====================================================
+# Event Details
+# =====================================================
+
 def get_event_details(
     db: Session,
     event_id: int,
     current_user: User
 ):
+
     event = (
         db.query(Event)
         .filter(Event.id == event_id)
@@ -134,10 +205,13 @@ def get_event_details(
     if event is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Event not found"
+            detail="Event not found."
         )
 
-    if event.organizer_id != current_user.id:
+    if (
+        current_user.role != UserRole.ADMIN
+        and event.organizer_id != current_user.id
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorized to view this event."
@@ -145,15 +219,32 @@ def get_event_details(
 
     participants = (
         db.query(Registration)
-        .filter(Registration.event_id == event.id)
+        .filter(
+            Registration.event_id == event.id
+        )
         .count()
     )
 
-    remaining = event.capacity - participants
+    checked_in = (
+        db.query(Registration)
+        .filter(
+            Registration.event_id == event.id,
+            Registration.checked_in == True
+        )
+        .count()
+    )
+
+    remaining = max(
+        event.capacity - participants,
+        0
+    )
 
     occupancy = (
-        round((participants / event.capacity) * 100, 2)
-        if event.capacity > 0
+        round(
+            participants / event.capacity * 100,
+            2
+        )
+        if event.capacity
         else 0
     )
 
@@ -161,6 +252,7 @@ def get_event_details(
         "id": event.id,
         "title": event.title,
         "participants": participants,
+        "checked_in": checked_in,
         "capacity": event.capacity,
         "remaining_seats": remaining,
         "occupancy": occupancy

@@ -1,4 +1,5 @@
 import os
+import secrets
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -12,8 +13,11 @@ class TicketService:
 
     @staticmethod
     def generate_ticket_id() -> str:
-        import secrets
-
+        """
+        Generate a unique ticket ID.
+        Example:
+        IITH-8F7A91BC
+        """
         return "IITH-" + secrets.token_hex(4).upper()
 
     @staticmethod
@@ -32,16 +36,20 @@ class TicketService:
 
         if registration is None:
             raise HTTPException(
-                status_code=404,
+                status_code=status.HTTP_404_NOT_FOUND,
                 detail="Ticket not found."
             )
 
+        event = registration.event
+
+        # Student, Organizer of the event or Admin
         if (
             current_user.role != UserRole.ADMIN
             and registration.user_id != current_user.id
+            and event.organizer_id != current_user.id
         ):
             raise HTTPException(
-                status_code=403,
+                status_code=status.HTTP_403_FORBIDDEN,
                 detail="Not authorized."
             )
 
@@ -61,8 +69,7 @@ class TicketService:
 
         if (
             registration.pdf_ticket_path is None
-            or
-            not os.path.exists(
+            or not os.path.exists(
                 registration.pdf_ticket_path
             )
         ):
@@ -72,3 +79,7 @@ class TicketService:
             )
 
         return registration.pdf_ticket_path
+
+# Module-level helpers used by app/routes/tickets.py
+get_ticket = TicketService.get_ticket
+download_ticket = TicketService.download_ticket

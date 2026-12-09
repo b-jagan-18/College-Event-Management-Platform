@@ -15,6 +15,10 @@ router = APIRouter(
 )
 
 
+# ======================================================
+# Export Participants
+# ======================================================
+
 @router.get("/event/{event_id}")
 def export_participants(
     event_id: int,
@@ -34,7 +38,7 @@ def export_participants(
     )
 
     return FileResponse(
-        file_path,
+        path=file_path,
         media_type="text/csv",
         filename="participants.csv"
     )

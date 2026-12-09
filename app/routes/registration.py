@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from sqlalchemy.orm import Session
 
 from app.database.database import get_db
@@ -27,13 +27,15 @@ router = APIRouter(
 )
 def register_for_event(
     event_id: int,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     return registration_service.register_for_event(
         db=db,
         event_id=event_id,
-        current_user=current_user
+        current_user=current_user,
+        background_tasks=background_tasks
     )
 
 

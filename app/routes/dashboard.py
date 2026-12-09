@@ -21,6 +21,10 @@ router = APIRouter(
 )
 
 
+# =====================================================
+# Dashboard Overview
+# =====================================================
+
 @router.get(
     "/overview",
     response_model=DashboardSummary
@@ -40,6 +44,10 @@ def get_dashboard_overview(
     )
 
 
+# =====================================================
+# My Events
+# =====================================================
+
 @router.get(
     "/my-events",
     response_model=list[EventAnalytics]
@@ -58,6 +66,10 @@ def get_my_events(
         current_user=current_user
     )
 
+
+# =====================================================
+# Event Details
+# =====================================================
 
 @router.get(
     "/event/{event_id}",

@@ -1,10 +1,16 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
-from app.database.database import SessionLocal
+from app.core.config import settings
+from app.database.database import SessionLocal, get_db
 
 # Seeder
 from app.database.seed import seed_admin
@@ -34,6 +40,7 @@ os.makedirs("uploads/posters", exist_ok=True)
 os.makedirs("uploads/profiles", exist_ok=True)
 os.makedirs("uploads/tickets", exist_ok=True)
 os.makedirs("uploads/qrcodes", exist_ok=True)
+os.makedirs("uploads/exports", exist_ok=True)
 
 
 # ==================================================
@@ -69,12 +76,29 @@ Features:
 - Event Registration
 - Organizer Dashboard
 - Admin Panel
+- QR Code Ticket Generation
+- PDF Ticket Generation
+- QR Check-in
+- CSV Export
 - Email Notifications
 - PostgreSQL Database
 - File Uploads
 """,
     version="2.2.0",
     lifespan=lifespan,
+)
+
+
+# ==================================================
+# CORS
+# ==================================================
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -102,12 +126,14 @@ app.include_router(tickets.router)
 app.include_router(checkin.router)
 app.include_router(export.router)
 
+
 # ==================================================
 # Home
 # ==================================================
 
 @app.get("/", tags=["Home"])
-def home():
+def root():
+
     return {
         "message": "Welcome to College Event Management Platform 🚀",
         "documentation": "/docs",
@@ -121,10 +147,22 @@ def home():
 # ==================================================
 
 @app.get("/health", tags=["Health"])
-def health():
-    return {
-        "status": "healthy",
-        "database": "connected",
-        "storage": "ready",
-        "version": "2.2.0",
-    }
+def health(db: Session = Depends(get_db)):
+
+    try:
+        db.execute(text("SELECT 1"))
+        database = "connected"
+    except SQLAlchemyError:
+        database = "unavailable"
+
+    healthy = database == "connected"
+
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content={
+            "status": "healthy" if healthy else "degraded",
+            "database": database,
+            "storage": "ready" if os.path.isdir("uploads") else "missing",
+            "version": "2.2.0",
+        },
+    )

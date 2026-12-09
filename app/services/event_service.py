@@ -5,6 +5,7 @@ from sqlalchemy import asc, desc
 from sqlalchemy.orm import Session
 
 from app.models.event import Event
+from app.models.roles import UserRole
 from app.models.user import User
 from app.schemas.events import EventCreate, EventUpdate
 from app.schemas.query import EventQueryParams
@@ -20,7 +21,6 @@ def create_event(
     event: EventCreate,
     current_user: User
 ):
-
     new_event = Event(
         title=event.title,
         description=event.description,
@@ -34,9 +34,7 @@ def create_event(
     )
 
     db.add(new_event)
-
     db.commit()
-
     db.refresh(new_event)
 
     return new_event
@@ -52,7 +50,6 @@ async def upload_event_poster(
     poster: UploadFile,
     current_user: User
 ):
-
     event = (
         db.query(Event)
         .filter(Event.id == event_id)
@@ -60,24 +57,24 @@ async def upload_event_poster(
     )
 
     if event is None:
-
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found."
         )
 
-    if event.organizer_id != current_user.id:
-
+    # Organizer OR Admin
+    if (
+        current_user.role != UserRole.ADMIN
+        and event.organizer_id != current_user.id
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorized to upload a poster for this event."
         )
 
-    # Delete old poster if it exists
     if event.poster_url:
         StorageService.delete_file(event.poster_url)
 
-    # Save new poster
     poster_path = await StorageService.save_image(
         poster,
         "posters"
@@ -86,7 +83,6 @@ async def upload_event_poster(
     event.poster_url = poster_path
 
     db.commit()
-
     db.refresh(event)
 
     return event
@@ -100,7 +96,6 @@ def get_all_events(
     db: Session,
     filters: EventQueryParams
 ):
-
     query = db.query(Event)
 
     query = query.filter(Event.is_active == True)
@@ -127,7 +122,20 @@ def get_all_events(
 
     total = query.count()
 
-    sort_column = getattr(Event, filters.sort_by)
+    # Safe sorting
+    allowed_sort_columns = {
+        "date": Event.date,
+        "title": Event.title,
+        "capacity": Event.capacity,
+        "created_at": Event.created_at,
+        "category": Event.category,
+        "venue": Event.venue,
+    }
+
+    sort_column = allowed_sort_columns.get(
+        filters.sort_by,
+        Event.date
+    )
 
     if filters.order == "asc":
         query = query.order_by(
@@ -154,7 +162,7 @@ def get_all_events(
         "total_pages": total_pages,
         "has_next": filters.page < total_pages,
         "has_previous": filters.page > 1,
-        "events": events
+        "events": events,
     }
 
 
@@ -166,7 +174,6 @@ def get_event(
     db: Session,
     event_id: int
 ):
-
     event = (
         db.query(Event)
         .filter(Event.id == event_id)
@@ -174,7 +181,6 @@ def get_event(
     )
 
     if event is None:
-
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found"
@@ -193,7 +199,6 @@ def update_event(
     updated_event: EventUpdate,
     current_user: User
 ):
-
     event = (
         db.query(Event)
         .filter(Event.id == event_id)
@@ -201,14 +206,16 @@ def update_event(
     )
 
     if event is None:
-
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found"
         )
 
-    if event.organizer_id != current_user.id:
-
+    # Organizer OR Admin
+    if (
+        current_user.role != UserRole.ADMIN
+        and event.organizer_id != current_user.id
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorized to update this event."
@@ -222,7 +229,6 @@ def update_event(
         setattr(event, key, value)
 
     db.commit()
-
     db.refresh(event)
 
     return event
@@ -237,7 +243,6 @@ def delete_event(
     event_id: int,
     current_user: User
 ):
-
     event = (
         db.query(Event)
         .filter(Event.id == event_id)
@@ -245,25 +250,25 @@ def delete_event(
     )
 
     if event is None:
-
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found"
         )
 
-    if event.organizer_id != current_user.id:
-
+    # Organizer OR Admin
+    if (
+        current_user.role != UserRole.ADMIN
+        and event.organizer_id != current_user.id
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You are not authorized to delete this event."
         )
 
-    # Delete poster if present
     if event.poster_url:
         StorageService.delete_file(event.poster_url)
 
     db.delete(event)
-
     db.commit()
 
     return {

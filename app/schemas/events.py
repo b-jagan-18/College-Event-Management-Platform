@@ -1,7 +1,8 @@
 from datetime import date, datetime, time
+from datetime import date as date_type
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # ==========================================================
@@ -25,6 +26,21 @@ class EventCreate(BaseModel):
     )
 
     registration_deadline: Optional[date] = None
+
+    @model_validator(mode="after")
+    def check_dates(self):
+        if self.date < date_type.today():
+            raise ValueError("Event date cannot be in the past.")
+
+        if (
+            self.registration_deadline
+            and self.registration_deadline > self.date
+        ):
+            raise ValueError(
+                "Registration deadline must be on or before the event date."
+            )
+
+        return self
 
 
 # ==========================================================
