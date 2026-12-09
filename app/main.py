@@ -1,11 +1,16 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
-from app.database.database import SessionLocal
+from app.core.config import settings
+from app.database.database import SessionLocal, get_db
 
 # Seeder
 from app.database.seed import seed_admin
@@ -45,20 +50,14 @@ os.makedirs("uploads/exports", exist_ok=True)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    print("🚀 Starting College Event Management Backend...")
-
     db = SessionLocal()
 
     try:
         seed_admin(db)
-        print("✅ Admin seeding completed.")
-
     finally:
         db.close()
 
     yield
-
-    print("🛑 Backend shutting down...")
 
 
 # ==================================================
@@ -96,11 +95,7 @@ Features:
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://192.168.0.3:5173",
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -152,11 +147,22 @@ def root():
 # ==================================================
 
 @app.get("/health", tags=["Health"])
-def health():
+def health(db: Session = Depends(get_db)):
 
-    return {
-        "status": "healthy",
-        "database": "connected",
-        "storage": "ready",
-        "version": "2.2.0",
-    }
+    try:
+        db.execute(text("SELECT 1"))
+        database = "connected"
+    except SQLAlchemyError:
+        database = "unavailable"
+
+    healthy = database == "connected"
+
+    return JSONResponse(
+        status_code=200 if healthy else 503,
+        content={
+            "status": "healthy" if healthy else "degraded",
+            "database": database,
+            "storage": "ready" if os.path.isdir("uploads") else "missing",
+            "version": "2.2.0",
+        },
+    )

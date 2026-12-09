@@ -79,3 +79,7 @@ class TicketService:
             )
 
         return registration.pdf_ticket_path
+
+# Module-level helpers used by app/routes/tickets.py
+get_ticket = TicketService.get_ticket
+download_ticket = TicketService.download_ticket

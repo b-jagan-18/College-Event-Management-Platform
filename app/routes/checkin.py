@@ -7,7 +7,7 @@ from app.database.database import get_db
 from app.models.roles import UserRole
 from app.models.user import User
 
-from app.schemas.checkin import CheckInResponse
+from app.schemas.checkin import CheckInHistoryItem, CheckInResponse
 
 from app.services import checkin_service
 
@@ -55,7 +55,10 @@ def checkin(
 # Check-In History
 # ======================================================
 
-@router.get("/history")
+@router.get(
+    "/history",
+    response_model=list[CheckInHistoryItem]
+)
 def history(
     db: Session = Depends(get_db),
     current_user: User = Depends(

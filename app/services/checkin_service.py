@@ -75,6 +75,18 @@ def get_checkin_history(
             Event.organizer_id == current_user.id
         )
 
-    return query.order_by(
+    registrations = query.order_by(
         Registration.updated_at.desc()
     ).all()
+
+    return [
+        {
+            "ticket_id": registration.ticket_id,
+            "participant": registration.user.name,
+            "email": registration.user.email,
+            "event_id": registration.event_id,
+            "event": registration.event.title,
+            "checked_in_at": registration.updated_at,
+        }
+        for registration in registrations
+    ]

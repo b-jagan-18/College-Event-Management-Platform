@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.event import Event
@@ -22,7 +22,8 @@ from app.services.storage_service import StorageService
 def register_for_event(
     db: Session,
     event_id: int,
-    current_user: User
+    current_user: User,
+    background_tasks: BackgroundTasks | None = None
 ):
     # ------------------------------------------------------
     # Check Event Exists
@@ -48,6 +49,16 @@ def register_for_event(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="This event is not accepting registrations."
+        )
+
+    # ------------------------------------------------------
+    # Event Not Over
+    # ------------------------------------------------------
+
+    if event.date < date.today():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This event has already taken place."
         )
 
     # ------------------------------------------------------
@@ -152,23 +163,31 @@ def register_for_event(
     registration.pdf_ticket_path = pdf_path
 
     # ------------------------------------------------------
-    # Send Ticket Email
-    # ------------------------------------------------------
-
-    NotificationService.send_ticket_email(
-        recipient=current_user.email,
-        name=current_user.name,
-        event_name=event.title,
-        pdf_path=pdf_path
-    )
-
-    # ------------------------------------------------------
     # Save
     # ------------------------------------------------------
 
     db.commit()
 
     db.refresh(registration)
+
+    # ------------------------------------------------------
+    # Send Ticket Email (after the response, never blocks it)
+    # ------------------------------------------------------
+
+    email_kwargs = dict(
+        recipient=current_user.email,
+        name=current_user.name,
+        event_name=event.title,
+        pdf_path=pdf_path
+    )
+
+    if background_tasks is not None:
+        background_tasks.add_task(
+            NotificationService.send_ticket_email,
+            **email_kwargs
+        )
+    else:
+        NotificationService.send_ticket_email(**email_kwargs)
 
     return registration
 

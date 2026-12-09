@@ -72,7 +72,7 @@ class ExportService:
 
         file_path = os.path.join(
             ExportService.EXPORT_FOLDER,
-            f"{safe_title}_participants.csv"
+            f"event_{event.id}_{safe_title}_participants.csv"
         )
 
         # --------------------------------------------------

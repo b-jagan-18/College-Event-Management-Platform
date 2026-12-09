@@ -1,13 +1,16 @@
 from sqlalchemy.orm import Session
 
 from app.auth.hashing import hash_password
+from app.core.config import settings
+from app.core.logger import logger
 from app.models.roles import UserRole
 from app.models.user import User
 
 
-def seed_admin(db: Session):
+def seed_admin(db: Session) -> None:
     """
-    Create a default admin user if one doesn't already exist.
+    Create the default admin user (from ADMIN_EMAIL / ADMIN_PASSWORD)
+    if no admin exists yet.
     """
 
     existing_admin = (
@@ -17,21 +20,19 @@ def seed_admin(db: Session):
     )
 
     if existing_admin:
-        print("✅ Admin already exists.")
         return
 
     admin = User(
         name="System Administrator",
-        email="admin@college.com",
-        hashed_password=hash_password("Admin@123"),
+        email=settings.ADMIN_EMAIL,
+        hashed_password=hash_password(settings.ADMIN_PASSWORD),
         role=UserRole.ADMIN,
     )
 
     db.add(admin)
     db.commit()
 
-    print("=" * 60)
-    print("🚀 DEFAULT ADMIN CREATED")
-    print("Email    : admin@college.com")
-    print("Password : Admin@123")
-    print("=" * 60)
+    logger.info(
+        "Default admin created (%s). Change ADMIN_PASSWORD for any shared deployment.",
+        settings.ADMIN_EMAIL,
+    )

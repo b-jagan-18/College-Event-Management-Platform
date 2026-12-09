@@ -15,11 +15,19 @@ def get_all_users(db: Session):
 def update_user_role(
     db: Session,
     user_id: int,
-    role: UserRole
+    role: UserRole,
+    current_user: User | None = None
 ):
     """
-    Update the role of a user.
+    Update the role of a user. Admins cannot change their own role,
+    so the platform can never be left without an admin by accident.
     """
+    if current_user is not None and current_user.id == user_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot change your own role."
+        )
+
     user = (
         db.query(User)
         .filter(User.id == user_id)

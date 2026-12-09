@@ -19,6 +19,14 @@ class EmailService:
         attachments: list[str] | None = None,
     ) -> bool:
 
+        if not settings.email_enabled:
+            logger.info(
+                "Email not configured; skipping '%s' to %s",
+                subject,
+                recipient
+            )
+            return False
+
         message = MIMEMultipart("mixed")
 
         message["Subject"] = subject

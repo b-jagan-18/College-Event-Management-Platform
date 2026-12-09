@@ -48,7 +48,8 @@ def update_user_role(
     return admin_service.update_user_role(
         db=db,
         user_id=user_id,
-        role=role_update.role
+        role=role_update.role,
+        current_user=current_user
     )
 
 
