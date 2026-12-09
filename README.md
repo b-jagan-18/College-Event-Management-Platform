@@ -1,10 +1,12 @@
 # 🎓 College Event Management Platform
 
-A **production-ready backend** built with **FastAPI** for managing college events.
+[![CI](https://github.com/b-jagan-18/College-Event-Management-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/b-jagan-18/College-Event-Management-Platform/actions/workflows/ci.yml)
+
+A **full-stack** platform for managing college events: a **FastAPI + PostgreSQL** REST backend and a **React + Vite** web frontend.
 
 The platform enables organizers to create and manage events while allowing students to register for events, receive QR-code based tickets, download PDF tickets, and securely check in during events.
 
-The backend also provides **JWT Authentication**, **Role-Based Access Control (RBAC)**, dashboards, email notifications, participant exports, and an administrative panel.
+It provides **JWT Authentication**, **Role-Based Access Control (RBAC)**, dashboards, email notifications, participant exports, and an administrative panel, backed by **51 automated tests (93% coverage)** that run in **GitHub Actions CI** on every push.
 
 ---
 
@@ -151,7 +153,18 @@ Supports
 ## Backend
 
 - FastAPI
-- Python 3.12
+- Python 3.12 / 3.13
+
+## Frontend
+
+- React 19 + Vite
+- React Router, React Hook Form, Axios
+- Tailwind CSS, Recharts (dashboard charts)
+
+## Testing & CI
+
+- Pytest + FastAPI TestClient (SQLite, no network needed)
+- GitHub Actions: backend tests, Alembic migrations on PostgreSQL, frontend lint + build, Docker build
 
 ## Database
 
@@ -178,7 +191,7 @@ Supports
 
 ## Deployment
 
-- Docker (Configured)
+- Docker + Docker Compose (backend and PostgreSQL)
 - Render (Planned)
 
 ## Other Libraries
@@ -220,18 +233,21 @@ College-Event-Management-Platform/
 │   ├── templates/
 │   └── main.py
 │
-├── uploads/
-│   ├── posters/
-│   ├── profiles/
-│   ├── qrcodes/
-│   ├── tickets/
-│   └── exports/
+├── frontend/            React + Vite web app
+│   └── src/ (pages, components, context, api)
+│
+├── tests/               pytest suite (auth, events, registrations,
+│                        tickets, check-in, export, dashboard, admin, email)
+│
+├── .github/workflows/   GitHub Actions CI
+│
+├── uploads/             generated at runtime (posters, QR codes, tickets, exports)
 │
 ├── docs/
-│   ├── architecture_and_er_diagram.png
-│   └── screenshots/
+│   └── architecture_and_er_diagram.png
 │
 ├── requirements.txt
+├── requirements-dev.txt
 ├── Dockerfile
 ├── docker-compose.yml
 ├── alembic.ini
@@ -284,17 +300,17 @@ pip install -r requirements.txt
 
 ## Configure Environment
 
-Create
+Copy `.env.example` to `.env` and fill it in:
 
-```text
-.env
-```
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | yes | PostgreSQL connection string |
+| `SECRET_KEY` | yes | JWT signing key (`python -c "import secrets; print(secrets.token_hex(32))"`) |
+| `EMAIL_ADDRESS`, `EMAIL_PASSWORD` | no | Gmail address + App Password; leave empty to skip emails |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | no | Default admin created on first start-up |
+| `CORS_ORIGINS` | no | Comma-separated frontend origins |
 
-using
-
-```text
-.env.example
-```
+`.env` and `.env.docker` are git-ignored. Never commit real credentials.
 
 ---
 
@@ -314,9 +330,32 @@ uvicorn app.main:app --reload
 
 ---
 
+## Run the Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. To use an API other than `http://localhost:8000`, set `VITE_API_URL` in `frontend/.env.local`.
+
+---
+
+## Run the Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest --cov=app
+```
+
+The tests use a temporary SQLite database and never send real emails.
+
+---
+
 # 🐳 Docker
 
-Docker configuration has been included.
+Copy `.env.example` to `.env.docker` and set `DATABASE_URL=postgresql://postgres:postgres@db:5432/event_management`.
 
 Build
 
@@ -359,6 +398,10 @@ http://localhost:8000/redoc
 - Ticket Validation
 - QR Verification
 - Registration Deadline Validation
+- Secrets loaded from environment variables (no keys in source code)
+- Input validation (password length, event dates, capacity)
+- Admins cannot remove their own admin role
+- Email failures never break registrations (background tasks)
 
 ---
 
@@ -385,9 +428,6 @@ Planned screenshots
 Future improvements
 
 - Deploy on Render
-- Docker Validation
-- CI/CD Pipeline (GitHub Actions)
-- Unit Testing
 - Password Reset
 - Email Verification
 - Refresh Tokens

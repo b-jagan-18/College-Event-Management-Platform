@@ -613,7 +613,7 @@ export default function Events() {
                           "http"
                         )
                           ? event.poster_url
-                          : `http://localhost:8000/${event.poster_url.replace(
+                          : `${api.defaults.baseURL}/${event.poster_url.replace(
                               /^\/+/,
                               ""
                             )}`

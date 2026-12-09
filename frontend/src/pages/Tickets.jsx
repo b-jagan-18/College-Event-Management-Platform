@@ -176,7 +176,7 @@ export default function Tickets() {
           "http"
         )
         ? ticket.qr_code_path
-        : `http://localhost:8000/${ticket.qr_code_path.replace(
+        : `${api.defaults.baseURL}/${ticket.qr_code_path.replace(
             /^\/+/,
             ""
           )}`
